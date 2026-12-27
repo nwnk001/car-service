@@ -77,4 +77,40 @@ final class MySqlOrderRepository implements OrderRepositoryInterface
             completedAt:  $row['completed_at'] ? new \DateTimeImmutable($row['completed_at']) : null,
         );
     }
+    public function updateStatus(string $id, OrderStatus $from, OrderStatus $to, ?string $operatorId, ?string $note = null): void
+{
+    $this->pdo->beginTransaction();
+    try {
+        $stmt = $this->pdo->prepare('UPDATE orders SET status = ? WHERE id = ? AND status = ?');
+        $stmt->execute([$to->value, $id, $from->value]);
+        if ($stmt->rowCount() === 0) {
+            throw new \RuntimeException('Status transition failed — order not in expected state');
+        }
+
+        $log = $this->pdo->prepare("
+            INSERT INTO order_status_log (id, order_id, from_status, to_status, operator_id, note)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ");
+        $log->execute([
+            bin2hex(random_bytes(16)),
+            $id,
+            $from->value,
+            $to->value,
+            $operatorId,
+            $note,
+        ]);
+
+        $this->pdo->commit();
+    } catch (\Throwable $e) {
+        $this->pdo->rollBack();
+        throw $e;
+    }
+}
+
+public function findStatusLog(string $orderId): array
+{
+    $stmt = $this->pdo->prepare('SELECT * FROM order_status_log WHERE order_id = ? ORDER BY created_at ASC');
+    $stmt->execute([$orderId]);
+    return $stmt->fetchAll();
+}
 }

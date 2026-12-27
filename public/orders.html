@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Car Service — Orders</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    form { background: #f9f9f9; padding: 1rem; border-radius: 6px; }
+    input, select, button { padding: 6px 10px; margin: 4px; }
+    .msg { margin-top: 1rem; padding: 8px; border-radius: 4px; }
+    .ok { background: #e6ffe6; }
+    .err { background: #ffe6e6; }
+  </style>
+</head>
+<body>
+  <h1>Car Service Orders</h1>
+
+  <form id="create-form">
+    <h3>Create Order</h3>
+    <input name="customer_id" value="22222222-2222-2222-2222-222222222202" size="40">
+    <select name="service_id">
+      <option value="11111111-1111-1111-1111-111111111101">Tire change</option>
+      <option value="11111111-1111-1111-1111-111111111102">Battery jump start</option>
+      <option value="11111111-1111-1111-1111-111111111105">Oil change</option>
+    </select>
+    <input name="lat" value="6.9271" size="8">
+    <input name="lng" value="79.8612" size="8">
+    <input name="address" value="Colombo Fort">
+    <button type="submit">Create</button>
+    <div id="msg" class="msg"></div>
+  </form>
+
+<script>
+document.getElementById('create-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const fd = new FormData(e.target);
+  const body = Object.fromEntries(fd.entries());
+  body.lat = parseFloat(body.lat);
+  body.lng = parseFloat(body.lng);
+
+  const msg = document.getElementById('msg');
+  msg.className = 'msg';
+  msg.textContent = 'Sending...';
+
+  try {
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+      msg.className = 'msg ok';
+      msg.innerHTML = `Created <b>${data.order_no}</b><br>
+        id: <code>${data.id}</code><br>
+        <a href="/api/orders/${data.id}" target="_blank">View JSON</a>`;
+    } else {
+      msg.className = 'msg err';
+      msg.textContent = data.error || ('Error ' + res.status);
+    }
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = 'Network error: ' + err.message;
+  }
+});
+</script>
+</body>
+</html>

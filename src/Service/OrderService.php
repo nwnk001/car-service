@@ -64,4 +64,53 @@ final class OrderService
     {
         return 'ORD-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
     }
+    public function acceptOrder(string $orderId, string $providerId): Order
+{
+    $order = $this->orderRepo->findById($orderId);
+    if (!$order) {
+        throw new DomainException('Order not found');
+    }
+
+    // Verify provider exists and is approved + online
+    $stmt = $this->pdo->prepare("
+        SELECT qualification_status, online_status
+        FROM provider_profiles WHERE id = ?
+    ");
+    $stmt->execute([$providerId]);
+    $provider = $stmt->fetch();
+
+    if (!$provider) {
+        throw new DomainException('Provider not found');
+    }
+    if ($provider['qualification_status'] !== 'approved') {
+        throw new DomainException('Provider not approved');
+    }
+    if (!(int) $provider['online_status']) {
+        throw new DomainException('Provider is offline');
+    }
+
+    $order->accept($providerId);
+    $this->orderRepo->save($order);
+    $this->orderRepo->updateStatus(
+        $order->id,
+        OrderStatus::Pending,
+        OrderStatus::Accepted,
+        $providerId,
+        'Provider accepted order'
+    );
+
+    return $order;
+}
+
+public function getOrderWithLog(string $orderId): array
+{
+    $order = $this->orderRepo->findById($orderId);
+    if (!$order) {
+        throw new DomainException('Order not found');
+    }
+    return [
+        'order' => $order,
+        'status_log' => $this->orderRepo->findStatusLog($orderId),
+    ];
+}
 }
