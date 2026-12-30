@@ -113,4 +113,21 @@ public function getOrderWithLog(string $orderId): array
         'status_log' => $this->orderRepo->findStatusLog($orderId),
     ];
 }
+
+public function listOrders(?string $status = null): array
+{
+    $sql = 'SELECT id, order_no, customer_id, provider_id, service_id, status, amount, address_text, created_at
+            FROM orders';
+    $params = [];
+    if ($status) {
+        $sql .= ' WHERE status = ?';
+        $params[] = $status;
+    }
+    $sql .= ' ORDER BY created_at DESC LIMIT 100';
+
+    $stmt = $this->pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
 }

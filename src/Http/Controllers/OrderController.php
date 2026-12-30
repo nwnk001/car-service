@@ -92,4 +92,11 @@ final class OrderController
             return Response::json(['error' => $e->getMessage()], 422);
         }
     }
+    public function index(): Response
+{
+    $status = $_GET['status'] ?? null;
+    $orders = $this->orderService->listOrders($status ? (string) $status : null);
+    return Response::json(['count' => count($orders), 'orders' => $orders]);
+}
+    
 }
